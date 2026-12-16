@@ -21,8 +21,9 @@ lib/
   features/<name>/{presentation,application,domain}
 ```
 
+- Features: `home`, `auth`, `spaces`, `wallets`, `transactions`, `budgets`, `goals`, `splits`, `reports`.
 - UI -> providers -> repositories. UI never touches Drift or Supabase directly.
-- UI follows docs/design.md. No hard-coded colors; use theme tokens. Reuse shared widgets from lib/core/widgets/.F
+- UI follows docs/design.md. No hard-coded colors; use theme tokens. Reuse shared widgets from lib/core/widgets/.
 - Repositories read and write the **local database only**; the sync layer moves data to and from the server.
 - Domain models are plain immutable Dart classes, independent of Drift/Supabase types.
 

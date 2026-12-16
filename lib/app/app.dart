@@ -1,21 +1,17 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:luxcie/app/router.dart';
+import 'package:material_ui/material_ui.dart';
 
-class MainApp extends StatelessWidget {
+class MainApp extends ConsumerWidget {
   const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const Directionality(
-      textDirection: TextDirection.ltr,
-      child: ColoredBox(
-        color: Color(0xFFFFFFFF),
-        child: Center(
-          child: Text(
-            'Hello World!',
-            style: TextStyle(color: Color(0xFF000000)),
-          ),
-        ),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: 'Luxcie',
+      debugShowCheckedModeBanner: false,
+      darkTheme: ThemeData.dark(),
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }
