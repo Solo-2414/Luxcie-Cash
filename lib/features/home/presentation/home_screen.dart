@@ -22,10 +22,16 @@ class HomeScreen extends StatelessWidget {
                   header: true,
                   child: Text('Home', style: typography.titleMedium),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton.icon(
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  onPressed: () => context.push<void>('/wallets'),
+                  label: const Text('Wallets'),
+                ),
                 // TODO-temporary: Remove this debug link after design review.
                 if (kDebugMode) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  FilledButton(
+                  TextButton(
                     onPressed: () => context.push<void>('/preview'),
                     child: const Text(
                       'Theme preview',

@@ -3,11 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:luxcie/features/home/presentation/home_screen.dart';
 import 'package:luxcie/features/home/presentation/theme_preview_screen.dart';
+import 'package:luxcie/features/wallets/presentation/wallet_form_screen.dart';
+import 'package:luxcie/features/wallets/presentation/wallets_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
+      GoRoute(
+        path: '/wallets',
+        builder: (context, state) => const WalletsScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const WalletFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) =>
+                WalletFormScreen(id: state.pathParameters['id']!),
+          ),
+        ],
+      ),
       // TODO-temporary: Remove the preview route after design review.
       if (kDebugMode)
         GoRoute(

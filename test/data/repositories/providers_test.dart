@@ -9,6 +9,7 @@ import 'package:luxcie/features/spaces/application/local_context_provider.dart';
 import 'package:luxcie/features/spaces/domain/local_context.dart';
 import 'package:luxcie/features/transactions/application/transaction_repository_provider.dart';
 import 'package:luxcie/features/wallets/application/wallet_repository_provider.dart';
+import 'package:luxcie/features/wallets/application/wallet_providers.dart';
 
 import 'ledger_fixture.dart';
 
@@ -31,6 +32,7 @@ void main() {
     final context = await subscription.read();
     expect(context.user.displayName, 'Me');
     expect(context.space.name, 'Personal');
+    expect(context.space.isHidden, isTrue);
     expect(context.space.currency, 'PHP');
     expect(context.role, SpaceRole.owner);
     expect(container.read(currentUserProvider).requireValue.id, f.owner.id);
@@ -43,7 +45,7 @@ void main() {
   test('repositories follow user and Space changes without recreating the container', () async {
     final viewer = await f.addUser(SpaceRole.viewer);
     final other = await f.otherSpace();
-    await f.owner.createWallet(private: true);
+    final private = await f.owner.createWallet(private: true);
     await f.owner.transactions.create(f.draft(visibility: Visibility.private));
     final contexts = StreamController<LocalContext>();
     addTearDown(contexts.close);
@@ -55,6 +57,11 @@ void main() {
       ],
     );
 
+    final list = container.listen(walletsProvider.future, (_, _) {});
+    final details = container.listen(
+      walletProvider(private.id).future,
+      (_, _) {},
+    );
     final walletRepo = container.listen(
       walletRepositoryProvider.future,
       (_, _) {},
@@ -79,6 +86,11 @@ void main() {
       final c = await categoryRepo.read();
       final t = await transactionRepo.read();
       expect(await w.watchWallets().first, hasLength(wallets));
+      expect(await list.read(), hasLength(wallets));
+      expect(
+        (await details.read())?.wallet.id,
+        actor == f.owner ? private.id : null,
+      );
       expect(await c.watchCategories().first, hasLength(categories));
       expect(await t.watchTransactions().first, hasLength(transactions));
       expect(container.read(currentUserProvider).requireValue.id, actor.id);

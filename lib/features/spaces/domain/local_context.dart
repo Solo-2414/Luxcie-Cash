@@ -9,10 +9,16 @@ final class LocalUser {
 }
 
 final class Space {
-  const Space({required this.id, required this.name, required this.currency});
+  const Space({
+    required this.id,
+    required this.name,
+    required this.currency,
+    this.isHidden = false,
+  });
   final String id;
   final String name;
   final String currency;
+  final bool isHidden;
 }
 
 final class LocalContext {

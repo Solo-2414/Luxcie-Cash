@@ -17,7 +17,13 @@ final class DriftLocalContextRepository implements LocalContextRepository {
       final row = rows.single;
       return LocalContext(
         user: LocalUser(id: row.userId, displayName: row.displayName),
-        space: Space(id: row.spaceId, name: row.name, currency: row.currency),
+        // The localContext query only selects spaces WHERE s.is_hidden.
+        space: Space(
+          id: row.spaceId,
+          name: row.name,
+          currency: row.currency,
+          isHidden: true,
+        ),
         role: SpaceRole.values.byName(row.role),
       );
     }),
