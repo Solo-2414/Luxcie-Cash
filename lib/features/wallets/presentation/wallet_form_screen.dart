@@ -125,6 +125,9 @@ class _WalletFormState extends State<_WalletForm> {
       padding: const EdgeInsets.all(AppSpacing.screen),
       child: Form(
         key: _form,
+        onChanged: () {
+          if (_error != null) setState(() => _error = null);
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.lg,

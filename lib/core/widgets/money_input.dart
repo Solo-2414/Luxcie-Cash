@@ -24,6 +24,8 @@ class MoneyInput extends StatelessWidget {
   final bool zeroWhenEmpty;
 
   static final _extraDecimals = RegExp(r'\.[0-9]{3,}$');
+  static final _trailingPoint = RegExp(r'[0-9]\.$');
+  static final _groupedNumber = RegExp(r'^-?₱?[0-9,]+(?:\.[0-9]+)?$');
 
   String? _validate(String? value) {
     final text = value?.trim() ?? '';
@@ -38,9 +40,16 @@ class MoneyInput extends StatelessWidget {
       }
       return null;
     } on FormatException {
-      return _extraDecimals.hasMatch(text)
-          ? 'Use at most two decimal places.'
-          : 'Enter a valid amount, such as 1,234.50.';
+      if (_extraDecimals.hasMatch(text)) {
+        return 'Use at most two decimal places.';
+      }
+      if (_trailingPoint.hasMatch(text)) {
+        return 'Add digits after the decimal point.';
+      }
+      if (text.contains(',') && _groupedNumber.hasMatch(text)) {
+        return 'Group digits in threes, as in 1,234.50.';
+      }
+      return 'Enter a valid amount, such as 1,234.50.';
     } on RangeError {
       return 'Amount exceeds the supported range.';
     }

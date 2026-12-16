@@ -55,6 +55,33 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('editing after a failed save clears stale feedback', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await open(tester, db);
+    await db.customStatement('''
+      CREATE TEMP TRIGGER fail_wallet_save BEFORE INSERT ON wallets
+      BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END
+    ''');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Cash');
+    await tap(tester, 'Create wallet');
+    const failure = 'Could not save changes. Try again.';
+    expect(find.text(failure), findsOneWidget);
+    await tester.enterText(fields.last, '12.345');
+    await tester.pumpAndSettle();
+    expect(find.text(failure), findsNothing);
+    expect(find.text('Use at most two decimal places.'), findsOneWidget);
+    await tester.enterText(fields.last, '12.34');
+    await tester.pump();
+    expect(tester.state<FormFieldState<String>>(fields.last).hasError, isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most two decimal places.'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'Personal wallet validates, saves, edits, archives and restores',
     (tester) async {
@@ -64,10 +91,14 @@ void main() {
       await tester.enterText(fields.last, '12.');
       await tap(tester, 'Create wallet');
       expect(find.text('Enter a wallet name.'), findsOneWidget);
+      expect(find.text('Add digits after the decimal point.'), findsOneWidget);
+      await tester.enterText(fields.last, '1,23,4');
+      await tester.pumpAndSettle();
       expect(
-        find.text('Enter a valid amount, such as 1,234.50.'),
+        find.text('Group digits in threes, as in 1,234.50.'),
         findsOneWidget,
       );
+      expect(find.text('Add digits after the decimal point.'), findsNothing);
       await tester.enterText(fields.first, 'Pocket');
       await tester.enterText(fields.last, '92233720368547758.08');
       await tester.pumpAndSettle();

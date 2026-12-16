@@ -37,8 +37,17 @@ void main() {
       await mount(tester);
       const invalid = 'Enter a valid amount, such as 1,234.50.';
       const precision = 'Use at most two decimal places.';
-      for (final entry in {'12.': invalid, '12.345': precision}.entries) {
+      for (final entry in {
+        'abc': invalid,
+        '1,23,4': 'Group digits in threes, as in 1,234.50.',
+        '12.': 'Add digits after the decimal point.',
+        '12.345': precision,
+      }.entries) {
         await enter(tester, entry.key);
+        expect(
+          tester.state<FormFieldState<String>>(field).errorText,
+          entry.value,
+        );
         expect(
           tester.getSemantics(find.text(entry.value)),
           isSemantics(label: entry.value, isLiveRegion: true),
@@ -47,6 +56,7 @@ void main() {
       expect(find.text(invalid), findsNothing);
       await enter(tester, '₱1,234.50');
       expect(find.text(precision), findsNothing);
+      expect(find.bySemanticsLabel(precision), findsNothing);
       expect(tester.state<FormFieldState<String>>(field).hasError, isFalse);
     },
   );
