@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:luxcie/app/router.dart';
+import 'package:luxcie/data/local/database_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MainApp extends ConsumerWidget {
@@ -7,11 +8,24 @@ class MainApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final databaseReady = ref.watch(databaseReadyProvider);
     return MaterialApp.router(
       title: 'Luxcie',
       debugShowCheckedModeBanner: false,
       darkTheme: ThemeData.dark(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => databaseReady.when(
+        data: (_) => child!,
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
+        error: (_, _) => const Scaffold(
+          body: Center(
+            child: Text(
+              'Could not open local data. Restart Luxcie to try again.',
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

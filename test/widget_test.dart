@@ -1,14 +1,28 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:luxcie/app/app.dart';
+import 'package:luxcie/data/local/app_database.dart';
+import 'package:luxcie/data/local/database_provider.dart';
 import 'package:luxcie/features/home/presentation/home_screen.dart';
-import 'package:luxcie/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('The app opens Home at / inside ProviderScope', (tester) async {
-    app.main();
+  Future<void> launchApp(WidgetTester tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: const MainApp(),
+      ),
+    );
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('The app opens Home at / inside ProviderScope', (tester) async {
+    await launchApp(tester);
 
     final home = find.byType(HomeScreen);
     expect(home, findsOneWidget);
@@ -30,8 +44,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    app.main();
-    await tester.pumpAndSettle();
+    await launchApp(tester);
 
     final context = tester.element(find.text('Home'));
     expect(Theme.of(context).brightness, Brightness.dark);

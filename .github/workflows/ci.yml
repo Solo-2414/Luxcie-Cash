@@ -20,9 +20,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # Add a build_runner step here when Drift code generation starts.
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
+
+      - name: Generate Drift code
+        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Analyze
         run: flutter analyze

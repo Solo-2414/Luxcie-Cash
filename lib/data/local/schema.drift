@@ -1,0 +1,130 @@
+-- UUIDs are generated on the device. Drift stores DATETIME as Unix seconds.
+CREATE TABLE users (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  display_name TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id)
+);
+
+CREATE TABLE spaces (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  name TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'PHP',
+  is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id)
+);
+
+CREATE TABLE space_members (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  space_id TEXT NOT NULL REFERENCES spaces(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id),
+  UNIQUE (space_id, user_id)
+);
+
+CREATE TABLE wallets (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  space_id TEXT NOT NULL REFERENCES spaces(id),
+  owner_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  visibility TEXT NOT NULL CHECK (visibility IN ('shared', 'private')),
+  opening_balance_centavos INTEGER NOT NULL DEFAULT 0
+    CHECK (typeof(opening_balance_centavos) = 'integer'),
+  kind TEXT CHECK (kind IN ('cash', 'bank', 'ewallet')),
+  archived_at DATETIME,
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id),
+  FOREIGN KEY (space_id, owner_id) REFERENCES space_members(space_id, user_id),
+  UNIQUE (space_id, id)
+);
+
+CREATE TABLE categories (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  space_id TEXT NOT NULL REFERENCES spaces(id),
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id),
+  UNIQUE (space_id, id, type)
+);
+
+CREATE TABLE transactions (
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    id GLOB '????????-????-????-????-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-fA-F]*'
+  ),
+  space_id TEXT NOT NULL REFERENCES spaces(id),
+  wallet_id TEXT NOT NULL,
+  category_id TEXT NOT NULL,
+  amount_centavos INTEGER NOT NULL
+    CHECK (typeof(amount_centavos) = 'integer' AND amount_centavos > 0),
+  type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+  transaction_date TEXT NOT NULL CHECK (
+    transaction_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(transaction_date, '+0 days') IS transaction_date
+  ),
+  note TEXT,
+  paid_by TEXT NOT NULL,
+  visibility_override TEXT CHECK (visibility_override = 'private'),
+  created_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  updated_at DATETIME NOT NULL DEFAULT (unixepoch()),
+  deleted_at DATETIME,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  updated_by TEXT NOT NULL REFERENCES users(id),
+  FOREIGN KEY (space_id, wallet_id) REFERENCES wallets(space_id, id),
+  FOREIGN KEY (space_id, category_id, type) REFERENCES categories(space_id, id, type),
+  FOREIGN KEY (space_id, paid_by) REFERENCES space_members(space_id, user_id)
+);
+
+CREATE INDEX transactions_wallet_date ON transactions (wallet_id, transaction_date)
+  WHERE deleted_at IS NULL;
+CREATE INDEX transactions_space_date ON transactions (space_id, transaction_date)
+  WHERE deleted_at IS NULL;
+
+activeTransactions:
+  SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility
+  FROM transactions AS t
+  JOIN wallets AS w ON w.id = t.wallet_id
+  JOIN spaces AS s ON s.id = t.space_id
+  WHERE t.space_id = :spaceId
+    AND t.deleted_at IS NULL AND w.deleted_at IS NULL AND s.deleted_at IS NULL;
