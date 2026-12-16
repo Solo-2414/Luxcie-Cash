@@ -93,4 +93,4 @@ flutter run
 
 ## Current phase
 
-**Milestone 1: Foundation** (update this line as milestones complete).
+**Milestone 2: Local MVP** (update this line as milestones complete).
