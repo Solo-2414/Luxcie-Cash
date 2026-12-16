@@ -51,4 +51,28 @@ void main() {
     expect(MediaQuery.textScalerOf(context).scale(16), 32);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('debug preview opens from Home and keeps theme changes local', (
+    tester,
+  ) async {
+    await launchApp(tester);
+    await tester.tap(find.text('Theme preview'));
+    await tester.pumpAndSettle();
+    expect(
+      GoRouterState.of(tester.element(find.text('Total balance'))).uri.path,
+      '/preview',
+    );
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Total balance'))).brightness,
+      Brightness.dark,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Home'))).brightness,
+      Brightness.light,
+    );
+  });
 }

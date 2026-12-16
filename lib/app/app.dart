@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:luxcie/app/router.dart';
+import 'package:luxcie/app/theme/app_theme.dart';
 import 'package:luxcie/data/local/database_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +13,9 @@ class MainApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Luxcie',
       debugShowCheckedModeBanner: false,
-      darkTheme: ThemeData.dark(),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => databaseReady.when(
         data: (_) => child!,

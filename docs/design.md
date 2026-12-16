@@ -20,7 +20,7 @@ Define all colors once as tokens in `lib/app/theme/` (a `ColorScheme` plus a `Th
 |-------|-----|-----|
 | `primary` | `#2563EB` | Buttons, active nav, key accents |
 | `primaryDeep` | `#1D4ED8` | Pressed states, gradient start |
-| `accent` | `#38BDF8` | Light-blue highlights, gradient end, chart accent |
+| `accent` | `#38BDF8` | Fills, highlights and chart marks only |
 | `accentSoft` | `#E0F2FE` | Chips, selected backgrounds, soft fills |
 | `background` | `#F8FAFC` | Screen background |
 | `surface` | `#FFFFFF` | Cards, sheets |
@@ -28,7 +28,8 @@ Define all colors once as tokens in `lib/app/theme/` (a `ColorScheme` plus a `Th
 | `outline` | `#E2E8F0` | Dividers, 1px borders |
 | `textPrimary` | `#0F172A` | Main text |
 | `textSecondary` | `#475569` | Labels, hints |
-| `income` | `#0D9488` | Income amounts |
+| `income` | `#0F766E` | Income text |
+| `incomeIndicator` | `#0D9488` | Non-text indicators such as icons and chart marks |
 | `expense` | `#E11D48` | Expense accents (amounts stay `textPrimary` with a minus sign; use this for indicators only) |
 | `warning` | `#D97706` | Budget nearly used, sync pending |
 | `error` | `#DC2626` | Errors |
@@ -48,18 +49,28 @@ Define all colors once as tokens in `lib/app/theme/` (a `ColorScheme` plus a `Th
 | `textPrimary` | `#E2E8F0` |
 | `textSecondary` | `#94A3B8` |
 | `income` | `#2DD4BF` |
+| `incomeIndicator` | `#2DD4BF` |
 | `expense` | `#FB7185` |
 | `warning` | `#FBBF24` |
 | `error` | `#F87171` |
 
 Support light and dark from the start, following the system setting (`ThemeMode.system`). Verify text contrast meets WCAG AA (4.5:1 for body text) in both modes.
 
+Light-mode income text uses `#0F766E` for 5.47:1 on white card surfaces and 5.23:1 on the screen background. The original teal `#0D9488` reaches only 3.74:1 on white, so reserve it for non-text indicators. Never use `accent` as text on light backgrounds. Use it only for fills, highlights and chart marks.
+
 ### Gradient
-One signature gradient, used sparingly (main balance card, empty-state icon, splash): `primaryDeep` to `accent`, top-left to bottom-right. Do not use gradients elsewhere.
+Use the signature gradient from top left to bottom right on the main balance card, optionally on the empty-state icon or splash, and nowhere else. Keep all card text solid white (`#FFFFFF`). These deeper blue stops preserve contrast without an overlay or scrim.
+
+| Theme | `balanceStart` | `balanceEnd` | White text contrast, start to end |
+|---|---|---|---|
+| Light | `#1D4ED8` | `#0378AF` | 6.70:1 to 4.87:1 |
+| Dark | `#1E40AF` | `#036992` | 8.72:1 to 6.11:1 |
+
+Require at least 4.5:1 for small labels and 3:1 for large amounts across the full gradient.
 
 ## Typography
 
-- Bundle a clean sans-serif as an **asset** (suggested: Inter, or Plus Jakarta Sans). Do not load fonts over the network; the app is offline-first.
+- Bundle Inter as a variable font asset with its SIL Open Font License. All weights load offline.
 - Amounts use **tabular figures** (`FontFeature.tabularFigures()`) so digits line up.
 - Scale (sp): Display 36 / Headline 24 / Title 18 / Body 16 / Label 13. Weights: 400 body, 500 labels, 600 titles, 700 big amounts.
 - Respect the system text scale; layouts must not break at large sizes.

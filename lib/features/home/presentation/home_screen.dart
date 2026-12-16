@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:go_router/go_router.dart';
+import 'package:luxcie/app/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -9,15 +12,29 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Luxcie', style: typography.headlineMedium),
-              Semantics(
-                header: true,
-                child: Text('Home', style: typography.titleMedium),
-              ),
-            ],
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.screen),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Luxcie', style: typography.headlineMedium),
+                Semantics(
+                  header: true,
+                  child: Text('Home', style: typography.titleMedium),
+                ),
+                // TODO-temporary: Remove this debug link after design review.
+                if (kDebugMode) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () => context.push<void>('/preview'),
+                    child: const Text(
+                      'Theme preview',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
