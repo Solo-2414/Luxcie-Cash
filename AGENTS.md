@@ -68,6 +68,18 @@ lib/
 - Definition of done: `$verify` passes, and you tell me how to check the change by hand.
 - If something is unclear or conflicts with `docs/requirements.md`, ask instead of guessing.
 
+## Local environment (Windows)
+
+Run this setup in each new PowerShell session before Flutter, Dart, or Android commands. Keep Gradle and temporary build files on F:.
+
+```powershell
+$env:Path = "F:\MoneyTrackerTools\flutter\bin;$env:Path"
+$env:ANDROID_HOME = 'F:\MoneyTrackerTools\android-sdk'
+$env:GRADLE_USER_HOME = 'F:\MoneyTrackerTools\gradle'
+$env:TEMP = $env:TMP = "$env:GRADLE_USER_HOME\.tmp"
+New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
+```
+
 ## Commands
 
 ```
