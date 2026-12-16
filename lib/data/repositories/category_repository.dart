@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:luxcie/core/errors/repository_failure.dart';
 import 'package:luxcie/data/local/app_database.dart' as db;
 import 'package:luxcie/data/repositories/scoped_repository.dart';
 import 'package:luxcie/features/categories/domain/category.dart';
@@ -72,7 +71,6 @@ final class DriftCategoryRepository extends ScopedRepository
   Future<void> delete(String id) => write((role, now) async {
     final row = await _row(id);
     authorize(role, Visibility.shared, creator: row.createdBy, deleting: true);
-    if (await dao.categoryInUse(id)) throw const InUseFailure();
     await dao.changeCategory(
       id,
       db.CategoriesCompanion(

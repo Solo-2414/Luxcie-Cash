@@ -32,6 +32,7 @@ final class Transaction {
     required this.createdBy,
     required this.walletId,
     required this.categoryId,
+    required this.categoryName,
     required this.amount,
     required this.type,
     required this.date,
@@ -45,6 +46,7 @@ final class Transaction {
   final String createdBy;
   final String walletId;
   final String categoryId;
+  final String categoryName;
   final Money amount;
   final TransactionType type;
   final String date;

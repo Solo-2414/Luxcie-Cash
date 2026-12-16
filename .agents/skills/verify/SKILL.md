@@ -8,7 +8,7 @@ description: Run the project's full check (codegen, format, analyze, tests) and 
 Run these in order from the repo root. Stop at the first failure, fix it, and rerun from that step.
 
 1. `flutter pub get`
-2. `dart run build_runner build --delete-conflicting-outputs` (only if Drift tables, annotations, or generated files changed)
+2. `dart run build_runner build` (only if Drift tables, annotations, or generated files changed)
 3. `dart format .`
 4. `flutter analyze` — must report no issues
 5. `flutter test` — must pass

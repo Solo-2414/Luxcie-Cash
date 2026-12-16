@@ -161,6 +161,7 @@ visibleWallet:
 
 -- Include the opening amount inside integer SUM. SQLite can promote scalar
 -- addition to REAL on overflow, whereas integer SUM reports overflow.
+-- An intermediate sum can overflow even if later entries would cancel it.
 walletBalances(:id AS TEXT OR NULL, :includeArchived AS BOOLEAN):
   SELECT w.**, (
     SELECT SUM(delta) FROM (
@@ -168,9 +169,8 @@ walletBalances(:id AS TEXT OR NULL, :includeArchived AS BOOLEAN):
       UNION ALL
       SELECT CASE WHEN t.type = 'income' THEN t.amount_centavos ELSE -t.amount_centavos END
       FROM transactions t
-      JOIN categories c ON c.id = t.category_id AND c.space_id = t.space_id
       WHERE t.wallet_id = w.id AND t.space_id = w.space_id
-        AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+        AND t.deleted_at IS NULL
         AND (coalesce(t.visibility_override, w.visibility) = 'shared' OR t.created_by = :userId)
     )
   ) AS balance
@@ -186,9 +186,11 @@ walletBalances(:id AS TEXT OR NULL, :includeArchived AS BOOLEAN):
     AND (:id IS NULL OR w.id = :id)
   ORDER BY w.name COLLATE NOCASE, w.id;
 
+-- Resolve historical labels even when a category is no longer selectable.
 activeTransactions(:id AS TEXT OR NULL, :walletId AS TEXT OR NULL,
                    :dateFrom AS TEXT OR NULL, :dateTo AS TEXT OR NULL):
-  SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility
+  SELECT t.*, c.name AS category_name,
+         coalesce(t.visibility_override, w.visibility) AS effective_visibility
   FROM transactions t
   JOIN wallets w ON w.id = t.wallet_id AND w.space_id = t.space_id
   JOIN categories c ON c.id = t.category_id AND c.space_id = t.space_id
@@ -198,7 +200,7 @@ activeTransactions(:id AS TEXT OR NULL, :walletId AS TEXT OR NULL,
   WHERE t.space_id = :spaceId AND m.user_id = :userId
     AND t.deleted_at IS NULL AND s.deleted_at IS NULL
     AND m.deleted_at IS NULL AND u.deleted_at IS NULL
-    AND w.deleted_at IS NULL AND c.deleted_at IS NULL
+    AND w.deleted_at IS NULL
     AND (w.visibility = 'shared' OR w.created_by = :userId)
     AND (coalesce(t.visibility_override, w.visibility) = 'shared' OR t.created_by = :userId)
     AND (:id IS NULL OR t.id = :id)

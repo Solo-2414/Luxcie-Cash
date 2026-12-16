@@ -3912,7 +3912,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     String? id,
   ) {
     return customSelect(
-      'SELECT"w"."id" AS "nested_0.id", "w"."space_id" AS "nested_0.space_id", "w"."owner_id" AS "nested_0.owner_id", "w"."name" AS "nested_0.name", "w"."visibility" AS "nested_0.visibility", "w"."opening_balance_centavos" AS "nested_0.opening_balance_centavos", "w"."kind" AS "nested_0.kind", "w"."archived_at" AS "nested_0.archived_at", "w"."created_at" AS "nested_0.created_at", "w"."updated_at" AS "nested_0.updated_at", "w"."deleted_at" AS "nested_0.deleted_at", "w"."created_by" AS "nested_0.created_by", "w"."updated_by" AS "nested_0.updated_by", (SELECT SUM(delta) FROM (SELECT w.opening_balance_centavos AS delta UNION ALL SELECT CASE WHEN t.type = \'income\' THEN t.amount_centavos ELSE -t.amount_centavos END FROM transactions AS t JOIN categories AS c ON c.id = t.category_id AND c.space_id = t.space_id WHERE t.wallet_id = w.id AND t.space_id = w.space_id AND t.deleted_at IS NULL AND c.deleted_at IS NULL AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?1))) AS balance FROM wallets AS w JOIN spaces AS s ON s.id = w.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE w.space_id = ?2 AND m.user_id = ?1 AND w.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?1) AND (?3 OR w.archived_at IS NULL) AND (?4 IS NULL OR w.id = ?4) ORDER BY w.name COLLATE NOCASE, w.id',
+      'SELECT"w"."id" AS "nested_0.id", "w"."space_id" AS "nested_0.space_id", "w"."owner_id" AS "nested_0.owner_id", "w"."name" AS "nested_0.name", "w"."visibility" AS "nested_0.visibility", "w"."opening_balance_centavos" AS "nested_0.opening_balance_centavos", "w"."kind" AS "nested_0.kind", "w"."archived_at" AS "nested_0.archived_at", "w"."created_at" AS "nested_0.created_at", "w"."updated_at" AS "nested_0.updated_at", "w"."deleted_at" AS "nested_0.deleted_at", "w"."created_by" AS "nested_0.created_by", "w"."updated_by" AS "nested_0.updated_by", (SELECT SUM(delta) FROM (SELECT w.opening_balance_centavos AS delta UNION ALL SELECT CASE WHEN t.type = \'income\' THEN t.amount_centavos ELSE -t.amount_centavos END FROM transactions AS t WHERE t.wallet_id = w.id AND t.space_id = w.space_id AND t.deleted_at IS NULL AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?1))) AS balance FROM wallets AS w JOIN spaces AS s ON s.id = w.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE w.space_id = ?2 AND m.user_id = ?1 AND w.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?1) AND (?3 OR w.archived_at IS NULL) AND (?4 IS NULL OR w.id = ?4) ORDER BY w.name COLLATE NOCASE, w.id',
       variables: [
         Variable<String>(userId),
         Variable<String>(spaceId),
@@ -3922,7 +3922,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       readsFrom: {
         this.wallets,
         this.transactions,
-        this.categories,
         this.spaces,
         this.spaceMembers,
         this.users,
@@ -3945,7 +3944,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     int maxRows,
   ) {
     return customSelect(
-      'SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility FROM transactions AS t JOIN wallets AS w ON w.id = t.wallet_id AND w.space_id = t.space_id JOIN categories AS c ON c.id = t.category_id AND c.space_id = t.space_id JOIN spaces AS s ON s.id = t.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE t.space_id = ?1 AND m.user_id = ?2 AND t.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND w.deleted_at IS NULL AND c.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?2) AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?2) AND (?3 IS NULL OR t.id = ?3) AND (?4 IS NULL OR t.wallet_id = ?4) AND (?5 IS NULL OR t.transaction_date >= ?5) AND (?6 IS NULL OR t.transaction_date <= ?6) ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC LIMIT ?7',
+      'SELECT t.*, c.name AS category_name, coalesce(t.visibility_override, w.visibility) AS effective_visibility FROM transactions AS t JOIN wallets AS w ON w.id = t.wallet_id AND w.space_id = t.space_id JOIN categories AS c ON c.id = t.category_id AND c.space_id = t.space_id JOIN spaces AS s ON s.id = t.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE t.space_id = ?1 AND m.user_id = ?2 AND t.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND w.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?2) AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?2) AND (?3 IS NULL OR t.id = ?3) AND (?4 IS NULL OR t.wallet_id = ?4) AND (?5 IS NULL OR t.transaction_date >= ?5) AND (?6 IS NULL OR t.transaction_date <= ?6) ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC LIMIT ?7',
       variables: [
         Variable<String>(spaceId),
         Variable<String>(userId),
@@ -3956,9 +3955,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         Variable<int>(maxRows),
       ],
       readsFrom: {
+        this.categories,
         this.transactions,
         this.wallets,
-        this.categories,
         this.spaces,
         this.spaceMembers,
         this.users,
@@ -3980,6 +3979,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         deletedAt: row.readNullable<DateTime>('deleted_at'),
         createdBy: row.read<String>('created_by'),
         updatedBy: row.read<String>('updated_by'),
+        categoryName: row.read<String>('category_name'),
         effectiveVisibility: row.read<String>('effective_visibility'),
       ),
     );
@@ -7878,6 +7878,7 @@ class ActiveTransactionsResult {
   final DateTime? deletedAt;
   final String createdBy;
   final String updatedBy;
+  final String categoryName;
   final String effectiveVisibility;
   ActiveTransactionsResult({
     required this.id,
@@ -7895,6 +7896,7 @@ class ActiveTransactionsResult {
     this.deletedAt,
     required this.createdBy,
     required this.updatedBy,
+    required this.categoryName,
     required this.effectiveVisibility,
   });
 }

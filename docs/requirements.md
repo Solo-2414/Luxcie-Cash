@@ -164,6 +164,11 @@ Every synced table has: `id` (UUID created on the device), `created_at`, `update
 - A transaction's `visibility_override` is either `null` (inherit wallet visibility) or `private` (visible only to its creator). An override cannot make a private wallet's contents shared.
 - Compute each member's balance from the opening balance and only the non-deleted transactions that member can see. Members may see different balances for the same shared wallet. Never include private amounts in another member's total.
 
+### 6.4 Removal and transaction history
+- Archiving is the only way users remove wallets. It is reversible and behaves identically whether or not the wallet has private transactions.
+- Internal cleanup may soft-delete a wallet only if no stored transaction references it. Count all references, including private and soft-deleted rows. Never report a reason for skipping cleanup. V1 does not track previous wallet IDs after a transaction moves.
+- Authorized users can soft-delete a category regardless of usage. It disappears from category lists and cannot be assigned to new or other transactions. Existing transactions retain their category ID and name, remain editable, and continue to count toward visible balances.
+
 ## 7. Sync design
 
 ### 7.1 Approach

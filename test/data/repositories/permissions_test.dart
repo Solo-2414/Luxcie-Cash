@@ -46,7 +46,7 @@ void main() {
         expect(await actor.balance(wallet.id), Money.parse('3.50'));
         await expectLater(owner.wallets.getById(wallet.id), hidden);
         await expectLater(owner.wallets.archive(wallet.id), hidden);
-        await expectLater(owner.wallets.delete(wallet.id), hidden);
+        await expectLater(owner.wallets.discardUnused(wallet.id), hidden);
         await expectLater(
           owner.transactions.create(f.draft(walletId: wallet.id)),
           hidden,
@@ -60,7 +60,8 @@ void main() {
         await expectLater(owner.transactions.getById(item.id), hidden);
         await expectLater(owner.transactions.delete(item.id), hidden);
         await actor.transactions.delete(item.id);
-        await actor.wallets.delete(wallet.id);
+        await actor.wallets.discardUnused(wallet.id);
+        expect(await actor.balance(wallet.id), Money.parse('5'));
 
         final secret = await owner.createWallet(private: true);
         await expectLater(actor.wallets.getById(secret.id), hidden);
@@ -134,7 +135,7 @@ void main() {
     );
     await expectLater(viewer.wallets.archive(f.shared.id), denied);
     await expectLater(viewer.wallets.restore(f.shared.id), denied);
-    await expectLater(viewer.wallets.delete(f.shared.id), denied);
+    await expectLater(viewer.wallets.discardUnused(f.shared.id), denied);
     await expectLater(viewer.createCategory(), denied);
     await expectLater(
       viewer.categories.update(f.expense.id, name: 'No'),
@@ -176,7 +177,7 @@ void main() {
     await editor.wallets.restore(f.shared.id);
     await editor.categories.update(f.expense.id, name: 'Food and drinks');
     await expectLater(editor.transactions.delete(item.id), denied);
-    await expectLater(editor.wallets.delete(f.shared.id), denied);
+    await expectLater(editor.wallets.discardUnused(f.shared.id), denied);
     await expectLater(editor.categories.delete(f.expense.id), denied);
     for (final actor in [editor, owner]) {
       final wallet = await editor.createWallet();
@@ -185,28 +186,54 @@ void main() {
         f.draft(walletId: wallet.id, categoryId: category.id),
       );
       await actor.transactions.delete(tx.id);
-      await actor.wallets.delete(wallet.id);
+      await actor.wallets.discardUnused(wallet.id);
+      expect((await actor.wallets.getById(wallet.id)).id, wallet.id);
+      final unused = await editor.createWallet();
+      await actor.wallets.discardUnused(unused.id);
+      await expectLater(actor.wallets.getById(unused.id), hidden);
       await actor.categories.delete(category.id);
     }
   });
 
-  test('hidden references protect history without exposing transactions or amounts', () async {
-    final actor = await f.addUser(SpaceRole.viewer);
-    final secret = await actor.transactions.create(
-      f.draft(visibility: Visibility.private),
-    );
-    expect(await owner.balance(f.shared.id), Money.zero);
-    expect(await owner.transactions.watchTransactions().first, isEmpty);
-    await expectLater(
-      owner.wallets.delete(f.shared.id),
-      throwsA(isA<InUseFailure>()),
-    );
-    await expectLater(
-      owner.categories.delete(f.expense.id),
-      throwsA(isA<InUseFailure>()),
-    );
-    expect((await actor.transactions.getById(secret.id)).id, secret.id);
-  });
+  test(
+    'owner sees identical removal outcomes with or without private activity',
+    () async {
+      final actor = await f.addUser(SpaceRole.viewer);
+      final empty = await owner.createWallet();
+      final unused = await owner.createCategory();
+      final secret = await actor.transactions.create(
+        f.draft(visibility: Visibility.private),
+      );
+      for (final wallet in [empty, f.shared]) {
+        await owner.wallets.archive(wallet.id);
+        expect((await owner.wallets.getById(wallet.id)).isArchived, isTrue);
+        expect(await owner.balance(wallet.id), Money.zero);
+        expect(
+          await owner.transactions.watchTransactions(walletId: wallet.id).first,
+          isEmpty,
+        );
+      }
+      expect(await owner.wallets.watchWallets().first, isEmpty);
+      for (final category in [unused, f.expense]) {
+        await owner.categories.delete(category.id);
+        await expectLater(owner.categories.getById(category.id), hidden);
+      }
+      await expectLater(owner.transactions.getById(secret.id), hidden);
+      expect(await owner.balance(f.shared.id), Money.zero);
+      expect(await actor.balance(f.shared.id), Money.parse('-1'));
+      expect(
+        (await actor.transactions.getById(secret.id)).categoryName,
+        f.expense.name,
+      );
+
+      // Internal cleanup returns no usage details, even for private tombstones.
+      await owner.wallets.discardUnused(f.shared.id);
+      expect(await actor.balance(f.shared.id), Money.parse('-1'));
+      await actor.transactions.delete(secret.id);
+      await owner.wallets.discardUnused(f.shared.id);
+      expect((await actor.wallets.getById(f.shared.id)).isArchived, isTrue);
+    },
+  );
 
   test(
     'non-members see no rows and cannot write even with a claimed owner role',

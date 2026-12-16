@@ -20,5 +20,4 @@ abstract interface class WalletRepository {
   });
   Future<void> archive(String id);
   Future<void> restore(String id);
-  Future<void> delete(String id);
 }

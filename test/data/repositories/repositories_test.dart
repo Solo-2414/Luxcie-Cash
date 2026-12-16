@@ -22,7 +22,6 @@ void main() {
 
   final missing = throwsA(isA<NotFoundFailure>());
   final invalid = throwsA(isA<ValidationFailure>());
-  final inUse = throwsA(isA<InUseFailure>());
 
   test(
     'CRUD preserves creation data, stamps updates and keeps tombstones',
@@ -64,8 +63,8 @@ void main() {
       expect(edited.paidBy, owner.id);
       expect(edited.note, 'A note');
       expect(await owner.balance(wallet.id), Money.parse('3.50'));
-      await expectLater(owner.wallets.delete(wallet.id), inUse);
-      await expectLater(owner.categories.delete(category.id), inUse);
+      await owner.wallets.discardUnused(wallet.id);
+      expect((await owner.wallets.getById(wallet.id)).id, wallet.id);
 
       final records = {
         'wallets': wallet.id,
@@ -88,14 +87,14 @@ void main() {
       f.now = f.now.add(const Duration(days: 1));
       await owner.transactions.delete(item.id);
       expect(await owner.balance(wallet.id), Money.parse('5'));
-      await owner.wallets.delete(wallet.id);
+      await owner.wallets.discardUnused(wallet.id);
       await owner.categories.delete(category.id);
       await expectLater(owner.transactions.getById(item.id), missing);
-      await expectLater(owner.wallets.getById(wallet.id), missing);
       await expectLater(owner.categories.getById(category.id), missing);
       expect(await owner.transactions.watchTransaction(item.id).first, isNull);
-      expect(await owner.wallets.watchWallet(wallet.id).first, isNull);
+      expect(await owner.balance(wallet.id), Money.parse('5'));
       expect(await owner.categories.watchCategories().first, hasLength(14));
+      records.remove('wallets');
       for (final record in records.entries) {
         final row = await db
             .customSelect(
@@ -109,6 +108,57 @@ void main() {
       }
     },
   );
+
+  test(
+    'internal cleanup soft-deletes an unused wallet with audit fields',
+    () async {
+      final wallet = await owner.createWallet();
+      f.now = f.now.add(const Duration(days: 1));
+      await owner.wallets.discardUnused(wallet.id);
+      await expectLater(owner.wallets.getById(wallet.id), missing);
+      expect(await owner.wallets.watchWallet(wallet.id).first, isNull);
+      final db = f.database;
+      final row = await (db.select(
+        db.wallets,
+      )..where((w) => w.id.equals(wallet.id))).getSingle();
+      expect(row.deletedAt?.toUtc(), f.now);
+      expect(row.updatedAt.toUtc(), f.now);
+      expect(row.updatedBy, owner.id);
+    },
+  );
+
+  test('deleted categories resolve only on existing transactions and preserve balances', () async {
+    final category = await owner.createCategory();
+    final draft = f.draft(categoryId: category.id);
+    final item = await owner.transactions.create(draft);
+    final other = await owner.transactions.create(f.draft());
+    await owner.categories.delete(category.id);
+    await expectLater(owner.categories.getById(category.id), missing);
+    expect(
+      (await owner.categories.watchCategories().first).map((c) => c.id),
+      isNot(contains(category.id)),
+    );
+    final history = (await owner.transactions.watchTransactions().first)
+        .singleWhere((t) => t.id == item.id);
+    expect(history.categoryId, category.id);
+    expect(history.categoryName, category.name);
+    expect(await owner.balance(f.shared.id), Money.parse('-2'));
+    await expectLater(owner.transactions.create(draft), missing);
+    await expectLater(owner.transactions.update(other.id, draft), missing);
+    await expectLater(
+      owner.transactions.update(
+        item.id,
+        f.draft(categoryId: category.id, type: TransactionType.income),
+      ),
+      invalid,
+    );
+    final edited = await owner.transactions.update(
+      item.id,
+      f.draft(categoryId: category.id, note: 'Revised'),
+    );
+    expect(edited.categoryName, category.name);
+    expect(edited.note, 'Revised');
+  });
 
   test(
     'archived wallets retain history and reject new entries and incoming moves',

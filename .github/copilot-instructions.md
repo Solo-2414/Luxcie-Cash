@@ -105,7 +105,7 @@ Rules:
 
 ```
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs   # Drift / codegen
+dart run build_runner build   # Drift / codegen
 dart format .
 flutter analyze
 flutter test

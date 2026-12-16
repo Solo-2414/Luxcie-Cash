@@ -18,6 +18,7 @@ final class DriftTransactionRepository extends ScopedRepository
     createdBy: row.createdBy,
     walletId: row.walletId,
     categoryId: row.categoryId,
+    categoryName: row.categoryName,
     amount: Money.fromCentavos(row.amountCentavos),
     type: TransactionType.values.byName(row.type),
     date: row.transactionDate,
@@ -107,10 +108,14 @@ final class DriftTransactionRepository extends ScopedRepository
       throw const ValidationFailure('The amount must be positive.');
     }
     _checkDate(draft.date);
-    final category = requireRow(
-      await dao.categories(id: draft.categoryId).getSingleOrNull(),
-    );
-    if (category.type != draft.type.name) {
+    // A retained category can be soft-deleted. New assignments must be active.
+    final categoryType =
+        original != null && original.categoryId == draft.categoryId
+        ? original.type.name
+        : requireRow(
+            await dao.categories(id: draft.categoryId).getSingleOrNull(),
+          ).type;
+    if (categoryType != draft.type.name) {
       throw const ValidationFailure(
         'The category does not match the transaction type.',
       );
@@ -123,7 +128,7 @@ final class DriftTransactionRepository extends ScopedRepository
     final key = id ?? newId();
     final changes = db.TransactionsCompanion(
       walletId: Value(wallet.id),
-      categoryId: Value(category.id),
+      categoryId: Value(draft.categoryId),
       amountCentavos: Value(draft.amount.centavos),
       type: Value(draft.type.name),
       transactionDate: Value(draft.date),

@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:luxcie/core/errors/repository_failure.dart';
 import 'package:luxcie/core/money/money.dart';
 import 'package:luxcie/data/local/app_database.dart' as db;
 import 'package:luxcie/data/repositories/scoped_repository.dart';
@@ -126,17 +125,9 @@ final class DriftWalletRepository extends ScopedRepository
         );
       });
 
-  @override
-  Future<void> delete(String id) => write((role, now) async {
+  // Internal cleanup only. The UI-facing WalletRepository exposes archive.
+  Future<void> discardUnused(String id) => write((role, now) async {
     await _checkWritable(id, role, deleting: true);
-    if (await dao.walletInUse(id)) throw const InUseFailure();
-    await dao.changeWallet(
-      id,
-      db.WalletsCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        updatedBy: Value(userId),
-      ),
-    );
+    await dao.discardUnusedWallet(id, now);
   });
 }

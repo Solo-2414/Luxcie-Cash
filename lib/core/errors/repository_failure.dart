@@ -19,10 +19,6 @@ final class ArchivedWalletFailure extends RepositoryFailure {
   const ArchivedWalletFailure();
 }
 
-final class InUseFailure extends RepositoryFailure {
-  const InUseFailure();
-}
-
 final class MoneyOverflowFailure extends RepositoryFailure {
   const MoneyOverflowFailure();
 }

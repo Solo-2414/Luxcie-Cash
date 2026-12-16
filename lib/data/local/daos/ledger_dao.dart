@@ -77,19 +77,25 @@ final class LedgerDao extends DatabaseAccessor<AppDatabase> {
           ))
           .write(changes);
 
-  // This integrity check must protect private history too. Never return the
-  // referencing rows, amounts, counts or authors to the caller.
-  Future<bool> _isReferenced(Expression<bool> reference) async {
+  // Include private rows and tombstones in this guard. Do not return a count.
+  Future<void> discardUnusedWallet(String id, DateTime now) async {
     final t = db.transactions;
-    final query = selectOnly(t)
+    final history = selectOnly(t)
       ..addColumns([const Constant(1)])
-      ..where(t.spaceId.equals(spaceId) & t.deletedAt.isNull() & reference)
-      ..limit(1);
-    return await query.getSingleOrNull() != null;
+      ..where(t.walletId.equals(id));
+    await (update(db.wallets)..where(
+          (w) =>
+              w.id.equals(id) &
+              w.spaceId.equals(spaceId) &
+              w.deletedAt.isNull() &
+              notExistsQuery(history),
+        ))
+        .write(
+          WalletsCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            updatedBy: Value(userId),
+          ),
+        );
   }
-
-  Future<bool> walletInUse(String id) =>
-      _isReferenced(db.transactions.walletId.equals(id));
-  Future<bool> categoryInUse(String id) =>
-      _isReferenced(db.transactions.categoryId.equals(id));
 }

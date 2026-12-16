@@ -23,6 +23,7 @@ lib/
 
 - Features: `home`, `auth`, `spaces`, `wallets`, `transactions`, `budgets`, `goals`, `splits`, `reports`.
 - UI -> providers -> repositories. UI never touches Drift or Supabase directly.
+- UI gets data only through Riverpod providers that watch the repository providers. Never cache a repository stream. Rebuild subscriptions when the current user or active Space changes.
 - UI follows docs/design.md. No hard-coded colors; use theme tokens. Reuse shared widgets from lib/core/widgets/.
 - Repositories read and write the **local database only**; the sync layer moves data to and from the server.
 - Domain models are plain immutable Dart classes, independent of Drift/Supabase types.
@@ -84,7 +85,7 @@ New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
 
 ```
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 dart format .
 flutter analyze
 flutter test
