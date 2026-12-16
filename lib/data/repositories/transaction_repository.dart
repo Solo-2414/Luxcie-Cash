@@ -154,6 +154,21 @@ final class DriftTransactionRepository extends ScopedRepository
   });
 
   @override
+  Future<void> restore(String id) => write((role, now) async {
+    final row = requireRow(await dao.deletedByMe(id));
+    final wallet = requireRow(await dao.wallet(row.walletId).getSingleOrNull());
+    authorize(
+      role,
+      Visibility.values.byName(row.visibilityOverride ?? wallet.visibility),
+      creator: row.createdBy,
+      deleting: true,
+    );
+    if (await dao.restoreTransaction(id, now) != 1) {
+      throw const NotFoundFailure();
+    }
+  });
+
+  @override
   Future<void> delete(String id) => write((role, now) async {
     final original = await getById(id);
     authorize(

@@ -21,6 +21,41 @@ void main() {
   final denied = throwsA(isA<PermissionDeniedFailure>());
   final hidden = throwsA(isA<NotFoundFailure>());
 
+  test('undo restores the same shared row only for its deleter with current permissions', () async {
+    final editor = await f.addUser(SpaceRole.editor);
+    final item = await editor.transactions.create(f.draft());
+    await editor.transactions.delete(item.id);
+    expect(await owner.balance(f.shared.id), Money.zero);
+    await expectLater(owner.transactions.restore(item.id), hidden);
+    await f.changeMembership(editor, role: SpaceRole.viewer);
+    await expectLater(editor.transactions.restore(item.id), denied);
+    await f.changeMembership(editor);
+    await editor.transactions.restore(item.id);
+    expect((await owner.transactions.getById(item.id)).createdBy, editor.id);
+    expect(await owner.balance(f.shared.id), Money.parse('-1'));
+    await expectLater(editor.transactions.restore(item.id), hidden);
+    await owner.transactions.delete(item.id);
+    await owner.transactions.restore(item.id);
+    await editor.transactions.delete(item.id);
+    await f.changeMembership(editor, revoke: true);
+    await expectLater(editor.transactions.restore(item.id), denied);
+  });
+
+  test(
+    'viewer can undo private deletion without exposing it to the owner',
+    () async {
+      final viewer = await f.addUser(SpaceRole.viewer);
+      final item = await viewer.transactions.create(
+        f.draft(visibility: Visibility.private),
+      );
+      await viewer.transactions.delete(item.id);
+      await expectLater(owner.transactions.restore(item.id), hidden);
+      await viewer.transactions.restore(item.id);
+      expect(await viewer.balance(f.shared.id), Money.parse('-1'));
+      expect(await owner.balance(f.shared.id), Money.zero);
+    },
+  );
+
   for (final role in SpaceRole.values) {
     test(
       '$role may manage own private records but cannot access another creator’s',

@@ -5,6 +5,7 @@ import 'package:luxcie/core/errors/repository_failure.dart';
 import 'package:luxcie/core/widgets/empty_state.dart';
 import 'package:luxcie/core/widgets/ledger_list_row.dart';
 import 'package:luxcie/core/widgets/section_header.dart';
+import 'package:luxcie/features/transactions/presentation/add_transaction_button.dart';
 import 'package:luxcie/features/wallets/application/wallet_providers.dart';
 import 'package:luxcie/features/wallets/domain/wallet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,7 @@ class WalletsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
+      floatingActionButton: const AddTransactionButton(),
       appBar: AppBar(title: const Text('Wallets')),
       body: SafeArea(
         child: ref
@@ -58,7 +60,9 @@ class _WalletList extends StatelessWidget {
     final archived = rows.where((row) => row.wallet.isArchived);
     void create() => context.push<void>('/wallets/new');
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.screen),
+      padding: const EdgeInsets.all(AppSpacing.screen).copyWith(
+        bottom: kMinInteractiveDimension + AppSpacing.xl + AppSpacing.screen,
+      ),
       children: [
         if (active.isEmpty)
           EmptyState(

@@ -1,4 +1,5 @@
 import 'package:luxcie/core/money/money.dart';
+import 'package:luxcie/app/theme/app_text_styles.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A peso amount saved as [Money] after the enclosing form validates.
@@ -13,6 +14,7 @@ class MoneyInput extends StatelessWidget {
     this.allowNegative = false,
     this.requirePositive = false,
     this.zeroWhenEmpty = false,
+    this.large = false,
   }) : assert(!requirePositive || (!allowNegative && !zeroWhenEmpty));
 
   final String label;
@@ -22,6 +24,7 @@ class MoneyInput extends StatelessWidget {
   final bool allowNegative;
   final bool requirePositive;
   final bool zeroWhenEmpty;
+  final bool large;
 
   static final _extraDecimals = RegExp(r'\.[0-9]{3,}$');
   static final _trailingPoint = RegExp(r'[0-9]\.$');
@@ -59,6 +62,10 @@ class MoneyInput extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       enabled: enabled,
+      style: large
+          ? Theme.of(context).textTheme.displayMedium
+                ?.copyWith(fontFeatures: AppTextStyles.digits)
+          : null,
       initialValue: initialValue?.format(symbol: ''),
       keyboardType: TextInputType.numberWithOptions(
         decimal: true,
@@ -66,8 +73,8 @@ class MoneyInput extends StatelessWidget {
       ),
       decoration: InputDecoration(
         labelText: label,
-        hintText: zeroWhenEmpty ? Money.zero.format(symbol: '') : null,
-        floatingLabelBehavior: zeroWhenEmpty
+        hintText: zeroWhenEmpty || large ? Money.zero.format(symbol: '') : null,
+        floatingLabelBehavior: zeroWhenEmpty || large
             ? FloatingLabelBehavior.always
             : null,
         prefixText: '₱ ',

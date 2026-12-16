@@ -13,4 +13,7 @@ abstract interface class TransactionRepository {
   Future<Transaction> create(TransactionDraft draft);
   Future<Transaction> update(String id, TransactionDraft draft);
   Future<void> delete(String id);
+
+  /// Undo the current user's soft deletion, subject to current permissions.
+  Future<void> restore(String id);
 }

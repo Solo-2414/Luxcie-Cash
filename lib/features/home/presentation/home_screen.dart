@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:go_router/go_router.dart';
 import 'package:luxcie/app/theme/app_spacing.dart';
+import 'package:luxcie/features/transactions/presentation/add_transaction_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -10,6 +11,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final typography = Theme.of(context).textTheme;
     return Scaffold(
+      floatingActionButton: const AddTransactionButton(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

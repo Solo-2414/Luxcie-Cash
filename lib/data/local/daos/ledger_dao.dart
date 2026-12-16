@@ -77,6 +77,35 @@ final class LedgerDao extends DatabaseAccessor<AppDatabase> {
           ))
           .write(changes);
 
+  // Undo is limited to the member who performed the deletion. The repository
+  // checks the visible wallet and current role before restoring this row.
+  Future<Transaction?> deletedByMe(String id) =>
+      (select(db.transactions)..where(
+            (t) =>
+                t.id.equals(id) &
+                t.spaceId.equals(spaceId) &
+                t.deletedAt.isNotNull() &
+                t.updatedBy.equals(userId) &
+                (t.visibilityOverride.isNull() | t.createdBy.equals(userId)),
+          ))
+          .getSingleOrNull();
+
+  Future<int> restoreTransaction(String id, DateTime now) =>
+      (update(db.transactions)..where(
+            (t) =>
+                t.id.equals(id) &
+                t.spaceId.equals(spaceId) &
+                t.deletedAt.isNotNull() &
+                t.updatedBy.equals(userId),
+          ))
+          .write(
+            TransactionsCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+              updatedBy: Value(userId),
+            ),
+          );
+
   // Include private rows and tombstones in this guard. Do not return a count.
   Future<void> discardUnusedWallet(String id, DateTime now) async {
     final t = db.transactions;
