@@ -1,0 +1,6 @@
+interface:
+  display_name: "Apple Design Review"
+  short_description: "UX audit against Apple HIG principles (review only)"
+  default_prompt: "Use $apple-design to review this screen's UX and accessibility. Review only; do not edit code or apply iOS-specific styling. docs/design.md wins on any conflict."
+policy:
+  allow_implicit_invocation: false

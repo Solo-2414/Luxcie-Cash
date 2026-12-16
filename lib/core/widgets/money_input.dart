@@ -12,7 +12,8 @@ class MoneyInput extends StatelessWidget {
     this.enabled = true,
     this.allowNegative = false,
     this.requirePositive = false,
-  }) : assert(!allowNegative || !requirePositive);
+    this.zeroWhenEmpty = false,
+  }) : assert(!requirePositive || (!allowNegative && !zeroWhenEmpty));
 
   final String label;
   final ValueChanged<Money> onSaved;
@@ -20,12 +21,13 @@ class MoneyInput extends StatelessWidget {
   final bool enabled;
   final bool allowNegative;
   final bool requirePositive;
+  final bool zeroWhenEmpty;
 
   static final _extraDecimals = RegExp(r'\.[0-9]{3,}$');
 
   String? _validate(String? value) {
     final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Enter an amount.';
+    if (text.isEmpty) return zeroWhenEmpty ? null : 'Enter an amount.';
     try {
       final amount = Money.parse(text);
       if (requirePositive && amount <= Money.zero) {
@@ -55,6 +57,10 @@ class MoneyInput extends StatelessWidget {
       ),
       decoration: InputDecoration(
         labelText: label,
+        hintText: zeroWhenEmpty ? Money.zero.format(symbol: '') : null,
+        floatingLabelBehavior: zeroWhenEmpty
+            ? FloatingLabelBehavior.always
+            : null,
         prefixText: '₱ ',
         errorMaxLines: 3,
       ),
@@ -69,7 +75,9 @@ class MoneyInput extends StatelessWidget {
               ?.copyWith(color: Theme.of(context).colorScheme.error),
         ),
       ),
-      onSaved: (text) => onSaved(Money.parse(text!)),
+      onSaved: (text) => onSaved(
+        zeroWhenEmpty && text!.trim().isEmpty ? Money.zero : Money.parse(text!),
+      ),
     );
   }
 }

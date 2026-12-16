@@ -151,7 +151,8 @@ class _WalletFormState extends State<_WalletForm> {
             MoneyInput(
               label: 'Opening balance',
               enabled: enabled,
-              initialValue: wallet?.openingBalance ?? Money.zero,
+              initialValue: wallet?.openingBalance,
+              zeroWhenEmpty: wallet == null,
               allowNegative: true,
               onSaved: (value) => _opening = value,
             ),

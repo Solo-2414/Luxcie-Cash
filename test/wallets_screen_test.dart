@@ -41,6 +41,20 @@ void main() {
     await tap(tester, 'Create wallet');
   }
 
+  testWidgets('new wallet shows zero as a hint and saves blank as zero', (
+    tester,
+  ) async {
+    await open(tester, AppDatabase(NativeDatabase.memory()));
+    final balance = tester.widget<TextField>(find.byType(TextField).last);
+    expect(balance.controller!.text, isEmpty);
+    expect(balance.decoration!.hintText, '0.00');
+    await tester.enterText(find.byType(TextFormField).first, 'Cash box');
+    await tap(tester, 'Create wallet');
+    expect(find.text('₱0.00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'Personal wallet validates, saves, edits, archives and restores',
     (tester) async {
@@ -68,6 +82,10 @@ void main() {
       expect(find.text('₱1,234.50'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       await tap(tester, 'Pocket');
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+        '1,234.50',
+      );
       expect(find.text('Visibility'), findsNothing);
       await tester.enterText(fields.first, 'Savings');
       await tester.enterText(fields.last, '1.234');
