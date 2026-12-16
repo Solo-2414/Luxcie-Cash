@@ -184,8 +184,21 @@ void main() {
       () async {
         await insertTransaction();
         await insertTransaction(visibilityOverride: 'private');
-        final active = db.activeTransactions(spaceId);
-        expect(await db.activeTransactions(uuid.v4()).get(), isEmpty);
+        final active = db.activeTransactions(
+          spaceId,
+          userId,
+          null,
+          null,
+          null,
+          null,
+          -1,
+        );
+        expect(
+          await db
+              .activeTransactions(uuid.v4(), userId, null, null, null, null, -1)
+              .get(),
+          isEmpty,
+        );
         final entries = await active.get();
         expect(
           entries

@@ -121,10 +121,89 @@ CREATE INDEX transactions_wallet_date ON transactions (wallet_id, transaction_da
 CREATE INDEX transactions_space_date ON transactions (space_id, transaction_date)
   WHERE deleted_at IS NULL;
 
-activeTransactions:
+localContext:
+  SELECT u.id AS user_id, u.display_name, s.id AS space_id, s.name, s.currency, m.role
+  FROM spaces s
+  JOIN users u ON u.id = s.created_by
+  JOIN space_members m ON m.space_id = s.id AND m.user_id = u.id
+  WHERE s.is_hidden AND m.role = 'owner'
+    AND s.deleted_at IS NULL AND u.deleted_at IS NULL AND m.deleted_at IS NULL;
+
+membership:
+  SELECT m.role FROM space_members m
+  JOIN users u ON u.id = m.user_id
+  JOIN spaces s ON s.id = m.space_id
+  WHERE m.space_id = :spaceId AND m.user_id = :userId
+    AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND s.deleted_at IS NULL;
+
+visibleCategories(:id AS TEXT OR NULL, :categoryType AS TEXT OR NULL):
+  SELECT c.* FROM categories c
+  JOIN spaces s ON s.id = c.space_id
+  JOIN space_members m ON m.space_id = s.id
+  JOIN users u ON u.id = m.user_id
+  WHERE c.space_id = :spaceId AND m.user_id = :userId
+    AND c.deleted_at IS NULL AND s.deleted_at IS NULL
+    AND m.deleted_at IS NULL AND u.deleted_at IS NULL
+    AND (:id IS NULL OR c.id = :id)
+    AND (:categoryType IS NULL OR c.type = :categoryType)
+  ORDER BY c.name COLLATE NOCASE, c.id;
+
+visibleWallet:
+  SELECT w.* FROM wallets w
+  JOIN spaces s ON s.id = w.space_id
+  JOIN space_members m ON m.space_id = s.id
+  JOIN users u ON u.id = m.user_id
+  WHERE w.space_id = :spaceId AND m.user_id = :userId
+    AND w.deleted_at IS NULL AND s.deleted_at IS NULL
+    AND m.deleted_at IS NULL AND u.deleted_at IS NULL
+    AND (w.visibility = 'shared' OR w.created_by = :userId)
+    AND w.id = :id;
+
+-- Include the opening amount inside integer SUM. SQLite can promote scalar
+-- addition to REAL on overflow, whereas integer SUM reports overflow.
+walletBalances(:id AS TEXT OR NULL, :includeArchived AS BOOLEAN):
+  SELECT w.**, (
+    SELECT SUM(delta) FROM (
+      SELECT w.opening_balance_centavos AS delta
+      UNION ALL
+      SELECT CASE WHEN t.type = 'income' THEN t.amount_centavos ELSE -t.amount_centavos END
+      FROM transactions t
+      JOIN categories c ON c.id = t.category_id AND c.space_id = t.space_id
+      WHERE t.wallet_id = w.id AND t.space_id = w.space_id
+        AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+        AND (coalesce(t.visibility_override, w.visibility) = 'shared' OR t.created_by = :userId)
+    )
+  ) AS balance
+  FROM wallets w
+  JOIN spaces s ON s.id = w.space_id
+  JOIN space_members m ON m.space_id = s.id
+  JOIN users u ON u.id = m.user_id
+  WHERE w.space_id = :spaceId AND m.user_id = :userId
+    AND w.deleted_at IS NULL AND s.deleted_at IS NULL
+    AND m.deleted_at IS NULL AND u.deleted_at IS NULL
+    AND (w.visibility = 'shared' OR w.created_by = :userId)
+    AND (:includeArchived OR w.archived_at IS NULL)
+    AND (:id IS NULL OR w.id = :id)
+  ORDER BY w.name COLLATE NOCASE, w.id;
+
+activeTransactions(:id AS TEXT OR NULL, :walletId AS TEXT OR NULL,
+                   :dateFrom AS TEXT OR NULL, :dateTo AS TEXT OR NULL):
   SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility
-  FROM transactions AS t
-  JOIN wallets AS w ON w.id = t.wallet_id
-  JOIN spaces AS s ON s.id = t.space_id
-  WHERE t.space_id = :spaceId
-    AND t.deleted_at IS NULL AND w.deleted_at IS NULL AND s.deleted_at IS NULL;
+  FROM transactions t
+  JOIN wallets w ON w.id = t.wallet_id AND w.space_id = t.space_id
+  JOIN categories c ON c.id = t.category_id AND c.space_id = t.space_id
+  JOIN spaces s ON s.id = t.space_id
+  JOIN space_members m ON m.space_id = s.id
+  JOIN users u ON u.id = m.user_id
+  WHERE t.space_id = :spaceId AND m.user_id = :userId
+    AND t.deleted_at IS NULL AND s.deleted_at IS NULL
+    AND m.deleted_at IS NULL AND u.deleted_at IS NULL
+    AND w.deleted_at IS NULL AND c.deleted_at IS NULL
+    AND (w.visibility = 'shared' OR w.created_by = :userId)
+    AND (coalesce(t.visibility_override, w.visibility) = 'shared' OR t.created_by = :userId)
+    AND (:id IS NULL OR t.id = :id)
+    AND (:walletId IS NULL OR t.wallet_id = :walletId)
+    AND (:dateFrom IS NULL OR t.transaction_date >= :dateFrom)
+    AND (:dateTo IS NULL OR t.transaction_date <= :dateTo)
+  ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+  LIMIT :maxRows;

@@ -3850,11 +3850,119 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'transactions_space_date',
     'CREATE INDEX transactions_space_date ON transactions (space_id, transaction_date) WHERE deleted_at IS NULL',
   );
-  Selectable<ActiveTransactionsResult> activeTransactions(String spaceId) {
+  Selectable<LocalContextResult> localContext() {
     return customSelect(
-      'SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility FROM transactions AS t JOIN wallets AS w ON w.id = t.wallet_id JOIN spaces AS s ON s.id = t.space_id WHERE t.space_id = ?1 AND t.deleted_at IS NULL AND w.deleted_at IS NULL AND s.deleted_at IS NULL',
-      variables: [Variable<String>(spaceId)],
-      readsFrom: {this.transactions, this.wallets, this.spaces},
+      'SELECT u.id AS user_id, u.display_name, s.id AS space_id, s.name, s.currency, m.role FROM spaces AS s JOIN users AS u ON u.id = s.created_by JOIN space_members AS m ON m.space_id = s.id AND m.user_id = u.id WHERE s.is_hidden AND m.role = \'owner\' AND s.deleted_at IS NULL AND u.deleted_at IS NULL AND m.deleted_at IS NULL',
+      variables: [],
+      readsFrom: {this.users, this.spaces, this.spaceMembers},
+    ).map(
+      (QueryRow row) => LocalContextResult(
+        userId: row.read<String>('user_id'),
+        displayName: row.read<String>('display_name'),
+        spaceId: row.read<String>('space_id'),
+        name: row.read<String>('name'),
+        currency: row.read<String>('currency'),
+        role: row.read<String>('role'),
+      ),
+    );
+  }
+
+  Selectable<String> membership(String spaceId, String userId) {
+    return customSelect(
+      'SELECT m.role FROM space_members AS m JOIN users AS u ON u.id = m.user_id JOIN spaces AS s ON s.id = m.space_id WHERE m.space_id = ?1 AND m.user_id = ?2 AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND s.deleted_at IS NULL',
+      variables: [Variable<String>(spaceId), Variable<String>(userId)],
+      readsFrom: {this.spaceMembers, this.users, this.spaces},
+    ).map((QueryRow row) => row.read<String>('role'));
+  }
+
+  Selectable<Category> visibleCategories(
+    String spaceId,
+    String userId,
+    String? id,
+    String? categoryType,
+  ) {
+    return customSelect(
+      'SELECT c.* FROM categories AS c JOIN spaces AS s ON s.id = c.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE c.space_id = ?1 AND m.user_id = ?2 AND c.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND (?3 IS NULL OR c.id = ?3) AND (?4 IS NULL OR c.type = ?4) ORDER BY c.name COLLATE NOCASE, c.id',
+      variables: [
+        Variable<String>(spaceId),
+        Variable<String>(userId),
+        Variable<String>(id),
+        Variable<String>(categoryType),
+      ],
+      readsFrom: {this.categories, this.spaces, this.spaceMembers, this.users},
+    ).asyncMap(this.categories.mapFromRow);
+  }
+
+  Selectable<Wallet> visibleWallet(String spaceId, String userId, String id) {
+    return customSelect(
+      'SELECT w.* FROM wallets AS w JOIN spaces AS s ON s.id = w.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE w.space_id = ?1 AND m.user_id = ?2 AND w.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?2) AND w.id = ?3',
+      variables: [
+        Variable<String>(spaceId),
+        Variable<String>(userId),
+        Variable<String>(id),
+      ],
+      readsFrom: {this.wallets, this.spaces, this.spaceMembers, this.users},
+    ).asyncMap(this.wallets.mapFromRow);
+  }
+
+  Selectable<WalletBalancesResult> walletBalances(
+    String userId,
+    String spaceId,
+    bool includeArchived,
+    String? id,
+  ) {
+    return customSelect(
+      'SELECT"w"."id" AS "nested_0.id", "w"."space_id" AS "nested_0.space_id", "w"."owner_id" AS "nested_0.owner_id", "w"."name" AS "nested_0.name", "w"."visibility" AS "nested_0.visibility", "w"."opening_balance_centavos" AS "nested_0.opening_balance_centavos", "w"."kind" AS "nested_0.kind", "w"."archived_at" AS "nested_0.archived_at", "w"."created_at" AS "nested_0.created_at", "w"."updated_at" AS "nested_0.updated_at", "w"."deleted_at" AS "nested_0.deleted_at", "w"."created_by" AS "nested_0.created_by", "w"."updated_by" AS "nested_0.updated_by", (SELECT SUM(delta) FROM (SELECT w.opening_balance_centavos AS delta UNION ALL SELECT CASE WHEN t.type = \'income\' THEN t.amount_centavos ELSE -t.amount_centavos END FROM transactions AS t JOIN categories AS c ON c.id = t.category_id AND c.space_id = t.space_id WHERE t.wallet_id = w.id AND t.space_id = w.space_id AND t.deleted_at IS NULL AND c.deleted_at IS NULL AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?1))) AS balance FROM wallets AS w JOIN spaces AS s ON s.id = w.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE w.space_id = ?2 AND m.user_id = ?1 AND w.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?1) AND (?3 OR w.archived_at IS NULL) AND (?4 IS NULL OR w.id = ?4) ORDER BY w.name COLLATE NOCASE, w.id',
+      variables: [
+        Variable<String>(userId),
+        Variable<String>(spaceId),
+        Variable<bool>(includeArchived),
+        Variable<String>(id),
+      ],
+      readsFrom: {
+        this.wallets,
+        this.transactions,
+        this.categories,
+        this.spaces,
+        this.spaceMembers,
+        this.users,
+      },
+    ).asyncMap(
+      (QueryRow row) async => WalletBalancesResult(
+        w: await this.wallets.mapFromRow(row, tablePrefix: 'nested_0'),
+        balance: row.readNullable<int>('balance'),
+      ),
+    );
+  }
+
+  Selectable<ActiveTransactionsResult> activeTransactions(
+    String spaceId,
+    String userId,
+    String? id,
+    String? walletId,
+    String? dateFrom,
+    String? dateTo,
+    int maxRows,
+  ) {
+    return customSelect(
+      'SELECT t.*, coalesce(t.visibility_override, w.visibility) AS effective_visibility FROM transactions AS t JOIN wallets AS w ON w.id = t.wallet_id AND w.space_id = t.space_id JOIN categories AS c ON c.id = t.category_id AND c.space_id = t.space_id JOIN spaces AS s ON s.id = t.space_id JOIN space_members AS m ON m.space_id = s.id JOIN users AS u ON u.id = m.user_id WHERE t.space_id = ?1 AND m.user_id = ?2 AND t.deleted_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND u.deleted_at IS NULL AND w.deleted_at IS NULL AND c.deleted_at IS NULL AND (w.visibility = \'shared\' OR w.created_by = ?2) AND (coalesce(t.visibility_override, w.visibility) = \'shared\' OR t.created_by = ?2) AND (?3 IS NULL OR t.id = ?3) AND (?4 IS NULL OR t.wallet_id = ?4) AND (?5 IS NULL OR t.transaction_date >= ?5) AND (?6 IS NULL OR t.transaction_date <= ?6) ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC LIMIT ?7',
+      variables: [
+        Variable<String>(spaceId),
+        Variable<String>(userId),
+        Variable<String>(id),
+        Variable<String>(walletId),
+        Variable<String>(dateFrom),
+        Variable<String>(dateTo),
+        Variable<int>(maxRows),
+      ],
+      readsFrom: {
+        this.transactions,
+        this.wallets,
+        this.categories,
+        this.spaces,
+        this.spaceMembers,
+        this.users,
+      },
     ).map(
       (QueryRow row) => ActiveTransactionsResult(
         id: row.read<String>('id'),
@@ -7729,6 +7837,29 @@ class $AppDatabaseManager {
       $CategoriesTableManager(_db, _db.categories);
   $TransactionsTableManager get transactions =>
       $TransactionsTableManager(_db, _db.transactions);
+}
+
+class LocalContextResult {
+  final String userId;
+  final String displayName;
+  final String spaceId;
+  final String name;
+  final String currency;
+  final String role;
+  LocalContextResult({
+    required this.userId,
+    required this.displayName,
+    required this.spaceId,
+    required this.name,
+    required this.currency,
+    required this.role,
+  });
+}
+
+class WalletBalancesResult {
+  final Wallet w;
+  final int? balance;
+  WalletBalancesResult({required this.w, this.balance});
 }
 
 class ActiveTransactionsResult {

@@ -71,7 +71,7 @@ Priority: **MVP** (first usable release), **V1** (before store release), **Later
 |----|-------------|----------|
 | FR-WAL-1 | Create, rename, archive wallets in a Space. | MVP |
 | FR-WAL-2 | Mark a wallet as Shared or Private at creation. | MVP |
-| FR-WAL-3 | Show wallet balance computed from its transactions. | MVP |
+| FR-WAL-3 | Show the opening balance plus visible income minus visible expenses. | MVP |
 | FR-WAL-4 | Transfer between wallets (recorded as paired transactions). | V1 |
 
 ### 4.3 Transactions
@@ -158,6 +158,11 @@ Every synced table has: `id` (UUID created on the device), `created_at`, `update
 - Amounts are stored as **integers in the smallest currency unit** (centavos). Never use floating point for money.
 - Currency code is stored per Space.
 - Split rounding: divide in integer units; distribute the remainder one unit at a time in a fixed, deterministic member order so shares always sum exactly to the total.
+
+### 6.3 Wallet visibility and balances
+- Wallet visibility is fixed at creation. A private wallet is visible only to its creator.
+- A transaction's `visibility_override` is either `null` (inherit wallet visibility) or `private` (visible only to its creator). An override cannot make a private wallet's contents shared.
+- Compute each member's balance from the opening balance and only the non-deleted transactions that member can see. Members may see different balances for the same shared wallet. Never include private amounts in another member's total.
 
 ## 7. Sync design
 
